@@ -1,7 +1,17 @@
 #pragma once
 // Drawing for the two displays: pale grid, raised tiles, mint corners, charcoal type.
 namespace lcd {
-const Colour ink(0xff25344a),mint(0xff27d7ac),teal(0xff0a7f66);
+// Dark mode: one switch, set by the window before it draws.
+inline bool night=false;
+inline Colour ink(0xff25344a),teal(0xff0a7f66);
+const Colour mint(0xff27d7ac);
+inline void setNight(bool on){night=on;ink=Colour(on?0xffe8eef6:0xff25344a);teal=Colour(on?0xff4fe3c1:0xff0a7f66);}
+// A light grey from the day screens, turned over for the night ones.
+inline Colour sh(unsigned argb){
+    const Colour c(argb);
+    if(!night) return c;
+    return Colour::fromHSV(.60f,.24f,jlimit(.12f,.92f,.17f+(1-c.getBrightness())*.95f),c.getFloatAlpha());
+}
 inline Colour colour(int i){
     static const unsigned colors[]={0xff22a7d6,0xfff0a21e,0xff36b37e,0xffef7660};   // cyan, amber, green, coral
     return Colour(colors[i&3]);
@@ -15,8 +25,8 @@ inline Font font(float size){
 }
 inline void type(Graphics& g,const String& str,Rectangle<float> box,float size,Colour col=ink,int align=Justification::centred){
     g.setFont(font(size));
-    g.setColour(Colours::white.withAlpha(.8f));
-    g.drawText(str,box.translated(0,1.6f),align,true);
+    g.setColour(night?Colours::black.withAlpha(.45f):Colours::white.withAlpha(.8f));
+    g.drawText(str,box.translated(0,night?-1.2f:1.6f),align,true);
     g.setColour(col);
     g.drawText(str,box,align,true);
 }
@@ -32,13 +42,13 @@ inline void corners(Graphics& g,Rectangle<float> r,float alpha){
 }
 inline void tile(Graphics& g,Rectangle<float> r,float corner=15,bool down=false){
     if(!down) for(int i=3;i>0;--i){
-        g.setColour(Colour(0x12203248));
+        g.setColour(Colour(night?0x30000000:0x12203248));
         g.fillRoundedRectangle(r.expanded(i*1.1f,i*.7f).translated(0,1.5f+i*1.2f),corner+i);
     }
-    g.setGradientFill(ColourGradient(down?Colour(0xffe6ebf0):Colours::white,0,r.getY(),down?Colour(0xfff4f7fa):Colour(0xffe9edf2),0,r.getBottom(),false));
+    g.setGradientFill(ColourGradient(night?Colour(down?0xff171c25:0xff323b49):down?Colour(0xffe6ebf0):Colours::white,0,r.getY(),night?Colour(down?0xff1e242e:0xff262d38):down?Colour(0xfff4f7fa):Colour(0xffe9edf2),0,r.getBottom(),false));
     g.fillRoundedRectangle(r,corner);
-    g.setColour(Colour(0xffc6cfd9)); g.drawRoundedRectangle(r.reduced(.6f),corner,1.3f);
-    if(!down){g.setColour(Colours::white);g.drawRoundedRectangle(r.reduced(2.2f),corner-2,1.6f);}
+    g.setColour(Colour(night?0xff10141b:0xffc6cfd9)); g.drawRoundedRectangle(r.reduced(.6f),corner,1.3f);
+    if(!down){g.setColour(Colours::white.withAlpha(night?.10f:1.f));g.drawRoundedRectangle(r.reduced(2.2f),corner-2,1.6f);}
 }
 enum Icon{sliders,bolt,wave,window,power,shield,steps,note,layers,die,sample,folder,gear,lock,play};
 // A small coloured badge with a white symbol, s units square.

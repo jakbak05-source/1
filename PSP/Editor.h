@@ -1308,7 +1308,7 @@ struct Cursor final : Component {
     }
 };
 // Rolls every setting that is not locked and hands back what was there before.
-inline std::vector<std::pair<String,float>> rollEverything(ArpProcessor& proc){
+inline std::vector<std::pair<String,float>> rollEverything(ArpProcessor& proc,int part=0){   // 1: the arp itself, 2: everything that shapes the sound
     auto& r=Random::getSystemRandom();
     std::vector<std::pair<String,float>> before;
     auto put=[&](const String& id,float v){
@@ -1319,6 +1319,7 @@ inline std::vector<std::pair<String,float>> rollEverything(ArpProcessor& proc){
         q->setValueNotifyingHost(q->convertTo0to1(v));
         q->endChangeGesture();
     };
+    if(part!=2){
     int pattern=r.nextInt(patternNames.size()-1);
     put("pattern",(float)(pattern>=pOff?pattern+1:pattern));
     const int rates[]={1,2,3,3,3,4,5,11};
@@ -1332,12 +1333,16 @@ inline std::vector<std::pair<String,float>> rollEverything(ArpProcessor& proc){
     put("glide",r.nextInt(2)?180.f*r.nextFloat():0.f);
     put("slide",.1f+1.9f*r.nextFloat());
     put("gain",.6f+.3f*r.nextFloat());
+    }
+    if(part!=1){
     for(auto& k:fxKnobs) put(k.id,rollKnob(k,r));
     for(auto& k:chaosKnobs) put(k.id,rollKnob(k,r));
     for(int slot=1;slot<=proc.slotCount();++slot){
         put("vol"+String(slot),.65f+.45f*r.nextFloat());
         for(auto& k:soundKnobs) put(k.id+String(slot),rollKnob(k,r));
     }
+    }
+    if(part==2) return before;
     const int lengths[]={16,16,16,8,12,7,5};
     put("steps",(float)lengths[r.nextInt(7)]);
     put("chance",r.nextInt(2)?100.f:(float)(70+r.nextInt(31)));

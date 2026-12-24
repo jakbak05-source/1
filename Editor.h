@@ -2,6 +2,7 @@
 #include "Home.h"
 #include "HostMenu.h"
 #include "Crisp.h"
+#include "Wheel.h"
 namespace lcd {
 // The two displays, measured on the 1600 x 1416 photo. Each is its own component, so
 // nothing drawn or clicked can leave its bezel.
@@ -54,7 +55,7 @@ struct Knob final:Slider{
         const float zero=getMinimum()<0?a+4.7f*(float)valueToProportionOfLength(0):a;
         Path back;
         back.addCentredArc(c.x,c.y,R,R,0,a,-a,true);
-        g.setColour(Colour(0xffd3dae2));
+        g.setColour(sh(0xffd3dae2));
         g.strokePath(back,PathStrokeType(thick,PathStrokeType::curved,PathStrokeType::rounded));
         if(std::abs(angle-zero)>.02f){
             Path on;
@@ -65,14 +66,14 @@ struct Knob final:Slider{
         const auto cap=Rectangle<float>(R*1.42f,R*1.42f).withCentre(c);
         g.setGradientFill(ColourGradient(Colour(0x40203248),c.x,c.y+4,Colour(0x00203248),c.x+R*.98f,c.y+4,true));
         g.fillEllipse(cap.expanded(R*.27f).translated(0,4));
-        g.setGradientFill(ColourGradient(Colours::white,c.x,cap.getY(),Colour(0xffdbe2ea),c.x,cap.getBottom(),false));
+        g.setGradientFill(ColourGradient(Colour(night?0xff566275:0xffffffff),c.x,cap.getY(),Colour(night?0xff343d4b:0xffdbe2ea),c.x,cap.getBottom(),false));
         g.fillEllipse(cap);
-        g.setColour(Colour(0xffbcc7d3));g.drawEllipse(cap,1.2f);
+        g.setColour(Colour(night?0xff161b23:0xffbcc7d3));g.drawEllipse(cap,1.2f);
         g.setColour(accent.darker(.12f));
         g.fillEllipse(Rectangle<float>(9,9).withCentre(c.getPointOnCircumference(R*.46f,angle)));
         const auto v=words?words(getValue()):getTextFromValue(getValue());
         type(g,v,r.withTop(r.getBottom()-valueSize*1.5f),valueSize);
-        if(arp!=nullptr&&(shut()||arp->lockMode)) badge(g,Rectangle<float>(18,18).withCentre({r.getRight()-13,r.getY()+13}),lock,shut()?colour(1):Colour(0xffc3ccd6));
+        if(arp!=nullptr&&(shut()||arp->lockMode)) badge(g,Rectangle<float>(18,18).withCentre({r.getRight()-13,r.getY()+13}),lock,shut()?colour(1):sh(0xffc3ccd6));
     }
 };
 struct Tile final:Button{
@@ -98,7 +99,7 @@ struct Tile final:Button{
         const float wide=font(size).getStringWidthFloat(getButtonText());
         const float x=r.getCentreX()-(s+gap+wide)*.5f;
         const bool dull=!isEnabled()||(getClickingTogglesState()&&!on);
-        badge(g,Rectangle<float>(x,r.getCentreY()-s*.5f,s,s),symbol,dull?Colour(0xffa9b5c2):colour(tint));
+        badge(g,Rectangle<float>(x,r.getCentreY()-s*.5f,s,s),symbol,dull?sh(0xffa9b5c2):colour(tint));
         type(g,getButtonText(),{x+s+gap,r.getY(),wide+8,r.getHeight()},size,isEnabled()?(on?teal:ink):ink.withAlpha(.45f),Justification::centredLeft);
     }
 };
@@ -124,7 +125,7 @@ struct List final:ComboBox{
         Path p;
         p.startNewSubPath(c.x-7,c.y-3.5f);p.lineTo(c.x,c.y+3.5f);p.lineTo(c.x+7,c.y-3.5f);
         g.setColour(ink);g.strokePath(p,PathStrokeType(3,PathStrokeType::curved,PathStrokeType::rounded));
-        if(arp!=nullptr&&(arp->isLocked(lockId)||arp->lockMode)) badge(g,Rectangle<float>(20,20).withCentre({r.getRight()-48,r.getCentreY()}),lock,arp->isLocked(lockId)?colour(1):Colour(0xffc3ccd6));
+        if(arp!=nullptr&&(arp->isLocked(lockId)||arp->lockMode)) badge(g,Rectangle<float>(20,20).withCentre({r.getRight()-48,r.getCentreY()}),lock,arp->isLocked(lockId)?colour(1):sh(0xffc3ccd6));
     }
 };
 // Pale grid behind both displays, with a light glass edge over it.
@@ -133,10 +134,10 @@ struct Display:Component{
     Display(){setInterceptsMouseClicks(false,true);}
     void paint(Graphics& g) override{
         const float w=(float)getWidth(),h=(float)getHeight();
-        g.setGradientFill(ColourGradient(Colour(0xfffcfdff),0,0,Colour(0xffcbd1db),w,h,false));
+        g.setGradientFill(ColourGradient(Colour(night?0xff1d232d:0xfffcfdff),0,0,Colour(night?0xff11151c:0xffcbd1db),w,h,false));
         g.fillAll();
         for(float y=-38;y<h;y+=92) for(float x=-26;x<w;x+=94){
-            g.setColour(Colours::white.withAlpha(.34f));
+            g.setColour(Colours::white.withAlpha(night?.025f:.34f));
             g.fillRoundedRectangle(x,y,84,82,14);
             g.setColour(Colour(0x168391a3));
             g.drawRoundedRectangle(x,y,84,82,14,1.6f);
@@ -165,7 +166,7 @@ struct Upper final:Display{
         type(g,"ArpShot Fx",{62,10,250,44},29,ink,Justification::centredLeft);
         tile(g,scope(),15);
         const float left=30,wide=502,cy=scope().getCentreY();
-        g.setColour(Colour(0xffe1e7ed));
+        g.setColour(sh(0xffe1e7ed));
         g.fillRect(left,cy-1,wide,2.f);
         const int head=p.cursor.load();
         Path trace;
@@ -180,7 +181,7 @@ struct Upper final:Display{
             type(g,ch?"R":"L",{546,y,26,30},21);
             for(int i=0;i<16;++i){
                 const auto col=i==15?colour(3):i>=13?colour(1):colour(2);
-                g.setColour(shown[ch]>-48.f+3*i?col:Colour(0xffd9e0e7));
+                g.setColour(shown[ch]>-48.f+3*i?col:sh(0xffd9e0e7));
                 g.fillRoundedRectangle(576.f+i*8.2f,y+4,6.2f,22,2);
             }
             type(g,shown[ch]<-59?String("-inf"):String(shown[ch],1),{710,y,66,30},19,ink,Justification::centredRight);
@@ -246,15 +247,15 @@ struct Stick final:Component,SettableTooltipClient{
     float push() const{return jlimit(-1.f,1.f,(std::abs(lean.x)>std::abs(lean.y)?lean.x:-lean.y)/reach);}
 };
 struct HomeLook:LookAndFeel_V4{
-    HomeLook(){
-        setColour(ComboBox::textColourId,Colours::transparentBlack);
-        setColour(PopupMenu::backgroundColourId,Colour(0xfff8fafc));
+    HomeLook(){setColour(ComboBox::textColourId,Colours::transparentBlack);tune();}
+    void tune(){
+        setColour(PopupMenu::backgroundColourId,Colour(night?0xff1f2631:0xfff8fafc));
         setColour(PopupMenu::textColourId,ink);
-        setColour(PopupMenu::highlightedBackgroundColourId,Colour(0xffc9f4e8));
+        setColour(PopupMenu::highlightedBackgroundColourId,Colour(night?0xff2a5b52:0xffc9f4e8));
         setColour(PopupMenu::highlightedTextColourId,ink);
-        setColour(TooltipWindow::backgroundColourId,Colour(0xfff8fafc));
+        setColour(TooltipWindow::backgroundColourId,Colour(night?0xff1f2631:0xfff8fafc));
         setColour(TooltipWindow::textColourId,ink);
-        setColour(TooltipWindow::outlineColourId,Colour(0xffb7c2cf));
+        setColour(TooltipWindow::outlineColourId,Colour(night?0xff465264:0xffb7c2cf));
     }
     Font getPopupMenuFont() override{return font(15);}
 };
@@ -311,7 +312,7 @@ public:
         for(size_t i=0;i<cols.size();++i){
             const double at=viewA+(viewB-viewA)*(double)i/(double)cols.size();
             const float h=jmin(1.f,cols[i])*(w.getHeight()*.5f-3)+.8f;
-            g.setColour(live()||(at>=a&&at<=b)?colour(live()?2:0):Colour(0xffc9d3dc));
+            g.setColour(live()||(at>=a&&at<=b)?colour(live()?2:0):sh(0xffc9d3dc));
             g.fillRect(w.getX()+step*(float)i,cy-h,step+.1f,h*2);
         }
         type(g,name,w.withHeight(24).reduced(6,0),17,ink,Justification::centredLeft);
@@ -387,8 +388,8 @@ public:
         const int count=(int)raw("steps"),now=arp.uiStep.load();
         for(int k=0;k<4;++k){
             const bool shut=arp.isLocked(id(k,0));
-            type(g,names[k],{7,(float)cell(k,0).getY(),44,(float)cell(k,0).getHeight()},16,shut?Colour(0xffc27f08):ink);
-            if(k==1&&(shut||arp.lockMode)) badge(g,{20,(float)cell(1,0).getBottom()-19,17,17},lock,shut?colour(1):Colour(0xffc3ccd6));
+            type(g,names[k],{7,(float)cell(k,0).getY(),44,(float)cell(k,0).getHeight()},16,shut?Colour(night?0xfff5b547:0xffc27f08):ink);
+            if(k==1&&(shut||arp.lockMode)) badge(g,{20,(float)cell(1,0).getBottom()-19,17,17},lock,shut?colour(1):sh(0xffc3ccd6));
         }
         for(int i=0;i<16;++i){
             const bool on=value(0,i)>.5f,in=i<count;
@@ -398,10 +399,10 @@ public:
                 auto c=cell(k,i).toFloat().reduced(1.5f);
                 const float v=value(k,i);
                 const bool changed=k==0?on:k==2?v!=0:k==3?v>1.5f:false;
-                g.setColour(k==1?Colour(0xffdde4eb):changed?colour(k==0?0:k==2?1:3).withMultipliedAlpha(in?1.f:.3f):Colour(0xffeef2f5));
+                g.setColour(k==1?sh(0xffdde4eb):changed?colour(k==0?0:k==2?1:3).withMultipliedAlpha(in?1.f:.3f):sh(0xffeef2f5));
                 g.fillRoundedRectangle(c,4);
                 if(k==1){g.setColour(colour(2).withAlpha(fade));g.fillRoundedRectangle(c.withTop(c.getBottom()-jmax(2.f,c.getHeight()*v*.01f)),4);continue;}
-                g.setColour(Colour(0xffbfcad5));g.drawRoundedRectangle(c,4,1);
+                g.setColour(sh(0xffbfcad5));g.drawRoundedRectangle(c,4,1);
                 g.setFont(font(16));g.setColour((changed&&in?Colours::white:ink).withAlpha(in?1.f:.35f));
                 g.drawText(k==0?String(i+1):k==2&&v>0?"+"+String((int)v):String((int)v),c,Justification::centred,false);
             }
@@ -469,12 +470,12 @@ public:
             const bool on=names[i]==book.proc.presetName;
             tile(g,c.reduced(4,3).withTrimmedBottom(2),10,on);
             if(on||i==over) corners(g,c.reduced(5,4).withTrimmedBottom(2),on?1.f:.5f);
-            type(g,names[i],c.reduced(18,2),20,names[i]==psp::PresetBook::scratch?Colour(0xffc27f08):on?teal:ink,Justification::centredLeft);
+            type(g,names[i],c.reduced(18,2),20,names[i]==psp::PresetBook::scratch?Colour(night?0xfff5b547:0xffc27f08):on?teal:ink,Justification::centredLeft);
         }
         const int all=(names.size()+1)/2;
         if(all>rows){
             Rectangle<float> rail((float)getWidth()-8,4,6,(float)getHeight()-8);
-            g.setColour(Colour(0xffd3dae2));g.fillRoundedRectangle(rail,3);
+            g.setColour(sh(0xffd3dae2));g.fillRoundedRectangle(rail,3);
             g.setColour(colour(0));g.fillRoundedRectangle(rail.withTop(rail.getY()+rail.getHeight()*(float)top/(float)all).withHeight(rail.getHeight()*(float)rows/(float)all),3);
         }
     }
@@ -499,21 +500,24 @@ struct Heading final:Component{
 // Shell colours on the Setup page.
 struct Swatches final:Component{
     std::function<void(int)> pick;int current=0;
-    static constexpr int count=6;
+    Colour own;
+    static constexpr int count=7;     // the last is a colour of the user's own
     void paint(Graphics& g) override{
         static const unsigned c[]={0xff1f7be8,0xffe86e93,0xff2fc474,0xff8a4be0,0xff5b5d62,0xffe0442c};
         for(int i=0;i<count;++i){
-            auto d=Rectangle<float>(34,34).withCentre({29.f+i*52,getHeight()*.5f});
-            g.setGradientFill(ColourGradient(Colour(c[i]).brighter(.3f),0,d.getY(),Colour(c[i]).darker(.15f),0,d.getBottom(),false));g.fillEllipse(d);
-            g.setColour(i==current?mint:Colour(0xffb7c2cf));g.drawEllipse(i==current?d.expanded(4):d,i==current?4.f:1.2f);
+            auto d=Rectangle<float>(32,32).withCentre({24.f+i*44,getHeight()*.5f});
+            const Colour k=i<6?Colour(c[i]):own;
+            if(i==6&&current!=6) wheel::rainbow(g,d);
+            else{g.setGradientFill(ColourGradient(k.brighter(.3f),0,d.getY(),k.darker(.15f),0,d.getBottom(),false));g.fillEllipse(d);}
+            g.setColour(i==current?mint:Colour(night?0xff465264:0xffb7c2cf));g.drawEllipse(i==current?d.expanded(4):d,i==current?4.f:1.2f);
         }
     }
-    void mouseDown(const MouseEvent& e) override{const int i=jlimit(0,count-1,(e.x-3)/52);if(pick) pick(i);}
+    void mouseDown(const MouseEvent& e) override{const int i=jlimit(0,count-1,(e.x-2)/44);if(pick) pick(i);}
 };
 }
 class DualEditor final:public AudioProcessorEditor,public FileDragAndDropTarget,private Timer{
 public:
-    enum Page{pMaster,pFx,pInput,pChaos,pTone,pSamples,pSound,pSteps,pPresets,pSetup,pages};
+    enum Page{pMaster,pFx,pInput,pChaos,pTone,pSamples,pSound,pSteps,pPresets,pSetup,pages,pColour=pages};   // Colour opens from Setup and has no tab
     explicit DualEditor(DualFX& proc):AudioProcessorEditor(proc),p(proc),arp(*proc.engine),top(proc),
         original(ImageCache::getFromMemory(BinaryData::Console_png,BinaryData::Console_pngSize).convertedToFormat(Image::ARGB)){
         setLookAndFeel(&look);
@@ -536,6 +540,7 @@ public:
         presets.refresh=[this]{syncPresets();};
         pickSlot(0);
         syncPresets();
+        dress();
         timerCallback();
         setResizable(true,true);setResizeLimits(660,582,1600,1411);
         if(auto* c=getConstrainer()) c->setFixedAspectRatio(1500./1323.);
@@ -563,6 +568,7 @@ public:
         if(ready) p.width=getWidth();
     }
     void paint(Graphics& g) override{
+        lcd::setNight(shownDark);   // another open copy may be set differently
         const float scale=jlimit(1.f,3.f,g.getInternalContext().getPhysicalPixelScaleFactor());
         if(backdrop.isNull()||backdropScale!=scale){
             backdropScale=scale;
@@ -606,7 +612,7 @@ private:
         fitted=crisp::fit(shell,{0,0,1600,1416},AffineTransform::translation(-52.f,-44.f).scaled(getWidth()/1500.f,getHeight()/1323.f).scaled(backdropScale));
         crisp::draw(g,fitted);
         // the letters on the buttons, which were too small to survive in the photo
-        const auto print=current==4?Colour(0xffaab4c0):Colours::white.withAlpha(.86f);
+        const auto print=current==6&&wheel::light(Colour(painted))>.72f?Colour(painted).withMultipliedBrightness(.28f):current==4?Colour(0xffaab4c0):Colours::white.withAlpha(.86f);
         struct Mark{const char* s;float x,y,size;};
         for(auto& m:{Mark{"X",1392,440,32},Mark{"Y",1312,520,32},Mark{"A",1471,520,32},Mark{"B",1392,600,32},
                      Mark{"START",1400,823,20},Mark{"SELECT",1404,926,20},Mark{"POWER",1402,1168,17}}){
@@ -679,9 +685,9 @@ private:
     }
     static constexpr int contentTop=94;
     void buildTop(){
-        key(top,random,"RANDOMIZE",{244,6,184,54},lcd::die,3,"Rolls the whole arp and the FX page. Right-click to go back.",[this]{randomize();});
-        random.size=20;random.small=true;
-        random.onRight=[this]{undoRandomize();};
+        key(top,random,"RANDOM ARP",{244,6,184,54},lcd::die,3,"Rolls the arp only: rate, pattern, mode, the eight dials and the steps. Right-click to go back.",[this]{undoArp=psp::rollEverything(arp,1);});
+        random.size=19;random.small=true;
+        random.onRight=[this]{putBack(undoArp);};
         key(top,power,"ARP ON",{428,6,150,54},lcd::power,2,"Turns the arp effect on or off",{});
         power.small=true;power.size=20;
         power.setClickingTogglesState(true);
@@ -725,9 +731,12 @@ private:
         const int icons[]={sliders,bolt,wave,die,note,sample,layers,steps,folder,gear},tints[]={2,1,0,3,2,0,3,1,0,2};
         for(int i=0;i<pages;++i){
             auto& t=tabs[(size_t)i];
-            key(bottom,t,names[i],{5+125*(i%5),3+45*(i/5),125,48},icons[i],tints[i],tips[i],[this,i]{change(i);});
-            t.tab=t.small=true;t.size=18;
+            key(bottom,t,names[i],{3+104*(i%5),3+45*(i/5),104,48},icons[i],tints[i],tips[i],[this,i]{change(i);});
+            t.tab=t.small=true;t.size=16.5f;
         }
+        key(bottom,randomAll,"Random",{523,3,109,93},die,3,"Rolls every setting on this screen: FX, Chaos, Tone and Sound. The arp, Master and Input stay put. Right-click to go back.",[this]{rollSettings();});
+        randomAll.small=true;randomAll.size=18;
+        randomAll.onRight=[this]{undoRoll();};
         const int c=contentTop;
         // Master and FX are ArpShot Fx's own stages
         static constexpr const char* titles[]={"Low","Mid","High","Comp","Width","Output","Drive","Delay time","Feedback","Delay","Room size","Reverb"};
@@ -847,7 +856,7 @@ private:
         add(pPresets,">",{440,c+294,62,52},-1,0,"Next preset",[this]{presets.step(1);});
         add(pPresets,"Files",{502,c+294,126,52},folder,0,"Show the preset files",[this]{auto f=psp::ArpProcessor::presetFolder();f.createDirectory();f.revealToUser();});
         // Setup
-        lockKey=&add(pSetup,"Lock mode",{6,c+2,207,56},lock,1,"Click settings to lock them. RANDOMIZE and presets skip locked ones. Right-clicking a setting also has Lock.",[this]{arp.lockMode=!arp.lockMode;top.repaint();bottom.repaint();});
+        lockKey=&add(pSetup,"Lock mode",{6,c+2,207,56},lock,1,"Click settings to lock them. The random buttons and presets skip locked ones. Right-clicking a setting also has Lock.",[this]{arp.lockMode=!arp.lockMode;top.repaint();bottom.repaint();});
         add(pSetup,"Unlock all",{213,c+2,207,56},-1,0,"Remove every lock",[this]{arp.clearLocks();top.repaint();bottom.repaint();});
         arpLimitKey=&add(pSetup,"Arp limiter",{420,c+2,207,56},shield,3,"A second limiter, right after the arp",[this]{flip("limit");});
         menu(*arpLimitKey,[this]{return p.hostSide("limit");});
@@ -865,14 +874,27 @@ private:
         headings[4].say("Window size");headings[4].setBounds(322,c+122,305,34);onPage(pSetup,headings[4]);
         const int sizes[]={760,1000,1300};const char* sizeNames[]={"Small","Medium","Large"};
         for(int i=0;i<3;++i) add(pSetup,sizeNames[i],{322+102*i,c+158,102,54},-1,0,"",[this,w=sizes[i]]{setSize(w,w*1323/1500);});
-        headings[5].say("Console colour");headings[5].setBounds(8,c+272,300,40);onPage(pSetup,headings[5]);
+        headings[5].say("Console color");headings[5].setBounds(8,c+272,300,40);onPage(pSetup,headings[5]);
         swatches.setBounds(312,c+268,316,48);
-        swatches.pick=[this](int i){p.colour=i;notify();};
+        swatches.pick=[this](int i){p.colour=i;if(i==6) change(pColour); else notify();};
         onPage(pSetup,swatches);
-        headings[6].say("Right-click a setting to automate, lock or reset.");headings[6].size=16;headings[6].setBounds(246,c+324,382,44);onPage(pSetup,headings[6]);
-        bootKey=&add(pSetup,"Boot video",{6,c+322,240,50},play,0,"When the boot video plays: the first time you open the plugin in a project, every time, or never",[this]{
+        bootKey=&add(pSetup,"Boot video",{6,c+322,207,50},play,0,"When the boot video plays: the first time you open the plugin in a project, every time, or never",[this]{
             const int m=(intro::mode("ArpShotFx")+1)%3;intro::choose("ArpShotFx",m);bootKey->setButtonText(String("Boot: ")+intro::label(m));});
         bootKey->setButtonText(String("Boot: ")+intro::label(intro::mode("ArpShotFx")));
+        darkKey=&add(pSetup,"Dark mode",{213,c+322,207,50},-1,0,"A darker screen",[this]{
+            p.dark=!p.dark.load();dress();
+            auto s=intro::settings("ArpShotFx");s->setValue("dark",p.dark.load());s->save();
+            notify();
+        });
+        add(pSetup,"Color wheel",{420,c+322,207,50},-1,0,"Mix your own color for the console, or type a hex code",[this]{p.colour=6;change(pColour);});
+        // The colour wheel
+        headings[6].say("Console color");headings[6].setBounds(8,c+4,240,44);onPage(pColour,headings[6]);
+        add(pColour,"Done",{500,c+2,127,46},-1,0,"Back to Setup",[this]{change(pSetup);});
+        mixer.font=[](float s){return lcd::font(s);};
+        mixer.setBounds(22,c+60,596,300);
+        mixer.changed=[this](Colour k){p.ownColour=k.getARGB();p.colour=6;};
+        mixer.settled=[this]{auto s=intro::settings("ArpShotFx");s->setValue("colour",String::toHexString((int)p.ownColour.load()));s->save();notify();};
+        onPage(pColour,mixer);
     }
     // ---- oneshots
     bool filled(int i){std::vector<float> q;String n;arp.getDisplay(i,q,n);return n.isNotEmpty();}
@@ -920,8 +942,9 @@ private:
         deleteKey->setEnabled(presets.onDisk());
     }
     // ---- randomize
-    void randomize(){
-        arpBefore=psp::rollEverything(arp);
+    // The settings screen: FX, Chaos, Tone and Sound. The arp stays as it is.
+    void rollSettings(){
+        undoSettings=psp::rollEverything(arp,2);
         fxBefore.clear();
         auto& r=Random::getSystemRandom();
         // The FX page joins in at sensible amounts. Master and Input stay as you set them.
@@ -938,18 +961,19 @@ private:
         roll("room",100.f*r.nextFloat());
         roll("space",r.nextInt(3)?45.f*r.nextFloat():0.f);
     }
-    void undoRandomize(){
-        auto back=[](AudioProcessorParameter* q,float v){q->beginChangeGesture();q->setValueNotifyingHost(v);q->endChangeGesture();};
-        for(auto& b:arpBefore) back(param(b.first),b.second);
-        for(auto& b:fxBefore) back(p.controls.getParameter(b.first),b.second);
-        arpBefore.clear();fxBefore.clear();
+    static void send(AudioProcessorParameter* q,float v){q->beginChangeGesture();q->setValueNotifyingHost(v);q->endChangeGesture();}
+    void putBack(std::vector<std::pair<String,float>>& list){for(auto& b:list) send(param(b.first),b.second);list.clear();}
+    void undoRoll(){
+        putBack(undoSettings);
+        for(auto& b:fxBefore) send(p.controls.getParameter(b.first),b.second);
+        fxBefore.clear();
     }
     // ---- console buttons
     enum {home,up,down,left,right,x,y,a,b,start,select,powerPad,padCount};
     void buildPads(){
         static const int spots[padCount][4]={{734,1254,138,94},{179,686,68,68},{179,804,68,68},{120,746,62,68},{244,746,62,68},
             {1347,396,90,90},{1267,476,90,90},{1426,476,90,90},{1347,556,90,90},{1284,790,64,64},{1284,894,64,64},{1277,1168,80,80}};
-        static const char* tips[]={"Next console colour","Previous pattern","Next pattern","Previous page","Next page","Next rate","Limiter on or off","Next preset","Previous preset",
+        static const char* tips[]={"Next console color","Previous pattern","Next pattern","Previous page","Next page","Next rate","Limiter on or off","Next preset","Previous preset",
             "Play or stop a test chord","Next mode","Arp on or off"};
         for(int i=0;i<padCount;++i){
             auto& k=pads[(size_t)i];
@@ -966,9 +990,9 @@ private:
     }
     void pressed(int i){
         if(boot.isVisible()){boot.stop();return;}
-        if(i==home){p.colour=(p.colour.load()+1)%6;notify();}
+        if(i==home){p.colour=(p.colour.load()+1)%7;notify();}
         if(i==up||i==down) step(1,i==up?-1:1);
-        if(i==left||i==right) change((p.tab.load()+(i==left?-1:1)+pages)%pages);
+        if(i==left||i==right) change((jmin(p.tab.load(),(int)pSetup)+(i==left?-1:1)+pages)%pages);
         if(i==x) step(0,1);
         if(i==select) step(2,1);
         if(i==y) limit.triggerClick();
@@ -981,10 +1005,55 @@ private:
         p.updateHostDisplay(AudioProcessorListener::ChangeDetails().withNonParameterStateChanged(true));
         timerCallback();
     }
+    // Repaints the blue plastic in any colour, keeping its light and shade.
+    void paintOwn(Colour to){
+        Image::BitmapData px(shell,Image::BitmapData::readWrite);
+        const float b[]={to.getFloatRed(),to.getFloatGreen(),to.getFloatBlue()},top=jmax(.02f,b[0],b[1],b[2]);
+        const float deep=jlimit(0.f,1.f,1-wheel::light(to)*1.8f);
+        for(int yy=0;yy<px.height;++yy) for(int xx=0;xx<px.width;++xx){
+            auto* q=reinterpret_cast<PixelARGB*>(px.getPixelPointer(xx,yy));
+            if(q->getAlpha()==0) continue;
+            const float r=q->getRed(),gr=q->getGreen(),bl=q->getBlue(),v=jmax(r,gr,bl),low=jmin(r,gr,bl);
+            if(v<=0||bl<v-1) continue;
+            const float sat=(v-low)/v,mix=jlimit(0.f,1.f,(sat-.16f)*9.f);
+            if(mix<=0){
+                // the house on the home button would vanish on a very light shell
+                const float ux=(float)xx*1600/(float)px.width,uy=(float)yy*1416/(float)px.height;
+                if(wheel::light(to)>.72f&&ux>776&&ux<828&&uy>1276&&uy<1330) q->setARGB((uint8)q->getAlpha(),(uint8)(r*.36f),(uint8)(gr*.37f),(uint8)(bl*.40f));
+                continue;
+            }
+            const float s=jmin(1.f,v/222.f),pale=jlimit(0.f,1.f,(.78f-sat)/.78f)*(.42f-.16f*deep);
+            float out[3];
+            for(int c=0;c<3;++c){
+                float x=b[c]*s*std::pow(jmax(.02f,b[c]/top),(1-s)*1.1f);
+                x+=deep*.07f*(1-s);
+                out[c]=(x+(1-x)*pale*s)*255.f;
+            }
+            q->setARGB((uint8)q->getAlpha(),(uint8)jlimit(0,255,roundToInt(r+(out[0]-r)*mix)),(uint8)jlimit(0,255,roundToInt(gr+(out[1]-gr)*mix)),(uint8)jlimit(0,255,roundToInt(bl+(out[2]-bl)*mix)));
+        }
+    }
+    // Day or night on both screens.
+    void dress(){
+        shownDark=p.dark.load();
+        lcd::setNight(shownDark);
+        look.tune();
+        const Colour field(shownDark?0xff141922:0xffffffff),edge(shownDark?0xff465264:0xffb7c2cf);
+        entry.setColour(TextEditor::backgroundColourId,field);
+        entry.setColour(TextEditor::textColourId,lcd::ink);
+        entry.setColour(TextEditor::outlineColourId,edge);
+        entry.setColour(TextEditor::highlightColourId,Colour(shownDark?0xff2a5b52:0xffbdf1e3));
+        entry.setColour(TextEditor::highlightedTextColourId,lcd::ink);
+        entry.applyColourToAllText(lcd::ink);
+        mixer.style(lcd::ink,edge,field,lcd::mint,24);
+        if(darkKey!=nullptr) darkKey->setToggleState(shownDark,dontSendNotification);
+        top.repaint();bottom.repaint();
+    }
     // Blue, pink, green, purple, graphite, red, as before. Only the plastic changes.
     void recolour(int index){
-        shell=original.createCopy();
+        if(sketched&&sketch.isNull()) sketch=original.rescaled(original.getWidth()*2/5,original.getHeight()*2/5,Graphics::mediumResamplingQuality).convertedToFormat(Image::ARGB);
+        shell=(sketched?sketch:original).createCopy();
         if(index==0) return;
+        if(index==6){paintOwn(Colour(painted));return;}
         Image::BitmapData px(shell,Image::BitmapData::readWrite);
         const float hues[]={0,.95f,.41f,.76f,0,.02f};
         const auto to=Colour::fromHSV(hues[index],1.f,1.f,1.f);
@@ -1031,12 +1100,17 @@ private:
     void timerCallback() override{
         const int page=p.tab.load();
         if(page!=lastPage){
-            for(int i=0;i<pages;++i) tabs[(size_t)i].setToggleState(page==i,dontSendNotification);
+            for(int i=0;i<pages;++i) tabs[(size_t)i].setToggleState(page==i||(page==pColour&&i==pSetup),dontSendNotification);
             for(auto& m:members) m.first->setVisible(m.second==page);
             lastPage=page;
+            if(page==pColour) mixer.set(Colour(p.ownColour.load()));
             bottom.repaint();
         }
-        if(current!=p.colour.load()){current=p.colour.load();swatches.current=current;swatches.repaint();recolour(current);backdrop=Image();repaint();}
+        if(shownDark!=p.dark.load()) dress();
+        const unsigned own=p.ownColour.load();
+        const bool rough=p.colour.load()==6&&mixer.busy();
+        if(current!=p.colour.load()||(current==6&&(painted!=own||(sketched&&!rough)))){
+            current=p.colour.load();painted=own;sketched=rough;swatches.current=current;swatches.own=Colour(own);swatches.repaint();recolour(current);backdrop=Image();repaint();}
         if(slot>=arp.slotCount()) pickSlot(arp.slotCount()-1);
         power.setButtonText(power.getToggleState()?"ARP ON":"ARP OFF");
         limit.setButtonText(limit.getToggleState()?"Limiter on, -1 dB":"Limiter off");
@@ -1083,7 +1157,11 @@ private:
         }
         void mouseDown(const MouseEvent&) override{if(tap) tap();}
     } cover;
-    lcd::Tile* bootKey=nullptr;
+    lcd::Tile *bootKey=nullptr,*darkKey=nullptr;
+    wheel::Wheel mixer;
+    Image sketch;
+    unsigned painted=0;
+    bool sketched=false,shownDark=false;
     Image original,shell,backdrop;
     float backdropScale=0;
     int lastPage=-1,current=-1,slot=0;
@@ -1108,9 +1186,9 @@ private:
     Knob* picked=nullptr;
     std::array<lcd::List,3> lists;
     std::array<Tile,pages> tabs;
-    Tile power,limit,random,presetKey;
+    Tile power,limit,random,presetKey,randomAll;
     Tile *loadKey{},*clearKey{},*playKey{},*muteKey{},*muteKey2{},*reverseKey{},*syncKey{},*latchKey{},*saveKey{},*deleteKey{},*lockKey{},*arpLimitKey{},*chordKey{},*stickKey{};
-    std::vector<std::pair<String,float>> arpBefore,fxBefore;
+    std::vector<std::pair<String,float>> undoArp,undoSettings,fxBefore;
     lcd::Stick stick;
     std::array<lcd::Pad,padCount> pads;
     std::array<std::unique_ptr<State::SliderAttachment>,12> attach;

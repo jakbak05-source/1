@@ -23,6 +23,7 @@ static State::ParameterLayout layout(){
     return l;
 }
 #include "Intro.h"
+#include "Wheel.h"
 // Shows one of the built-in arp's settings to the DAW, so it can be automated from outside.
 struct Mirror final:RangedAudioParameter,AudioProcessorParameter::Listener{
     explicit Mirror(RangedAudioParameter& q):RangedAudioParameter(ParameterID{"arp_"+q.getParameterID(),1},"Arp "+q.getName(100),
@@ -59,11 +60,17 @@ public:
     std::atomic<int> cursor{0};
     const std::unique_ptr<psp::ArpProcessor> engine=std::make_unique<psp::ArpProcessor>();
     std::atomic<int> width{1000};
-    std::atomic<bool> introShown{false};
+    std::atomic<bool> introShown{false},dark{false};
+    std::atomic<unsigned> ownColour{wheel::firstColour};   // the console colour when it is number 6
     intro::Sound introSound{BinaryData::IntroFx_ogg,BinaryData::IntroFx_oggSize};
     DualFX():AudioProcessor(BusesProperties().withInput("Input",AudioChannelSet::stereo(),true)
                                            .withOutput("Output",AudioChannelSet::stereo(),true)){
         for(auto& a:trace) a.store(0);
+        {
+            auto s=intro::settings("ArpShotFx");
+            dark=s->getBoolValue("dark",false);
+            ownColour=(unsigned)s->getValue("colour",String::toHexString((int)wheel::firstColour)).getHexValue32()|0xff000000u;
+        }
         for(int i=0;i<12;++i) raw[i]=controls.getRawParameterValue(specs[i].id);
         for(auto* q:engine->getParameters())
             if(auto* own=dynamic_cast<RangedAudioParameter*>(q)){
@@ -201,6 +208,8 @@ public:
         state.setProperty("page",tab.load(),nullptr);
         state.setProperty("width",width.load(),nullptr);
         state.setProperty("colour",colour.load(),nullptr);
+        state.setProperty("dark",dark.load(),nullptr);
+        state.setProperty("ownColour",String::toHexString((int)ownColour.load()),nullptr);
         MemoryBlock bytes;engine->getStateInformation(bytes);
         state.setProperty("inner",bytes.toBase64Encoding(),nullptr);
         if(auto xml=state.createXml()) copyXmlToBinary(*xml,dest);
@@ -211,7 +220,9 @@ public:
             if(!state.hasType("Dual")) return;
             introShown=(bool)state.getProperty("introSeen",false);
             tab=jlimit(0,9,(int)state.getProperty("page",0));
-            colour=jlimit(0,5,(int)state.getProperty("colour",0));
+            colour=jlimit(0,6,(int)state.getProperty("colour",0));
+            if(state.hasProperty("dark")) dark=(bool)state["dark"];
+            if(state.hasProperty("ownColour")) ownColour=(unsigned)state["ownColour"].toString().getHexValue32()|0xff000000u;
             width=jlimit(660,1600,(int)state.getProperty("width",1000));
             MemoryBlock bytes;
             if(bytes.fromBase64Encoding(state.getProperty("inner").toString()) && bytes.getSize()>0){
