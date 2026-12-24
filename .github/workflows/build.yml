@@ -1,0 +1,17 @@
+name: Build
+on: [push, workflow_dispatch]
+jobs:
+  mac:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --target ArpShotFx_VST3 -j 4
+      - run: |
+          cd build/ArpShotFx_artefacts/Release/VST3
+          codesign --force --deep -s - "ArpShot Fx.vst3"
+          ditto -c -k --keepParent "ArpShot Fx.vst3" "$GITHUB_WORKSPACE/ArpShotFx-mac.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ArpShotFx-mac
+          path: ArpShotFx-mac.zip
