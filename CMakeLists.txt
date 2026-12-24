@@ -1,0 +1,32 @@
+cmake_minimum_required(VERSION 3.22)
+# Mac builds run on macOS 10.13 and later, on Apple Silicon and Intel.
+set(CMAKE_OSX_DEPLOYMENT_TARGET 10.13 CACHE STRING "")
+set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "")
+project(ArpShotFx VERSION 0.4.0 LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 17)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/JUCE/CMakeLists.txt")
+  if(APPLE)
+    execute_process(COMMAND ${CMAKE_COMMAND} -P "${CMAKE_CURRENT_SOURCE_DIR}/PatchJUCE.cmake"
+      WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/JUCE" COMMAND_ERROR_IS_FATAL ANY)
+  endif()
+  add_subdirectory(JUCE)
+else()
+  include(FetchContent)
+  if(APPLE)
+    set(PATCH PATCH_COMMAND ${CMAKE_COMMAND} -P "${CMAKE_CURRENT_SOURCE_DIR}/PatchJUCE.cmake")
+  endif()
+  FetchContent_Declare(JUCE URL https://github.com/juce-framework/JUCE/archive/refs/tags/7.0.12.zip ${PATCH})
+  FetchContent_MakeAvailable(JUCE)
+endif()
+juce_add_binary_data(PanelData SOURCES Console.png Nunito.ttf PSP/Screen.jpg PSP/Shell.png PSP/Saira.ttf)
+set(PLUGIN_FORMATS VST3)
+if(APPLE)
+  list(APPEND PLUGIN_FORMATS AU)
+endif()
+juce_add_plugin(ArpShotFx COMPANY_NAME Pilgrim PLUGIN_MANUFACTURER_CODE Plgm
+  PLUGIN_CODE AsFx FORMATS ${PLUGIN_FORMATS} BUNDLE_ID com.pilgrim.ArpShotFx PRODUCT_NAME "ArpShot Fx"
+  IS_SYNTH FALSE NEEDS_MIDI_INPUT TRUE NEEDS_MIDI_OUTPUT FALSE
+  COPY_PLUGIN_AFTER_BUILD FALSE VST3_AUTO_MANIFEST FALSE)
+target_sources(ArpShotFx PRIVATE Plugin.cpp Editor.h Home.h ArpEngine.h)
+target_compile_definitions(ArpShotFx PUBLIC JUCE_USE_MP3AUDIOFORMAT=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+target_link_libraries(ArpShotFx PRIVATE PanelData juce::juce_audio_utils PUBLIC juce::juce_recommended_config_flags)
