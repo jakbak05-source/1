@@ -1,6 +1,7 @@
 #pragma once
 #include "Home.h"
 #include "HostMenu.h"
+#include "Crisp.h"
 namespace lcd {
 // The two displays, measured on the 1600 x 1416 photo. Each is its own component, so
 // nothing drawn or clicked can leave its bezel.
@@ -213,7 +214,7 @@ struct Pad final:Button{
 };
 // The circle pad. It leans the way it is pushed and springs back when let go.
 struct Stick final:Component,SettableTooltipClient{
-    const Image* shell=nullptr;
+    const crisp::Fitted* shell=nullptr;
     juce::Point<float> lean;
     static constexpr float radius=75,reach=22;
     Stick(){setMouseCursor(MouseCursor::DraggingHandCursor);}
@@ -228,7 +229,7 @@ struct Stick final:Component,SettableTooltipClient{
             Graphics::ScopedSaveState save(g);
             g.reduceClipRegion(clip);
             g.setOpacity(1.f);
-            g.drawImage(*shell,Rectangle<float>(0,0,1600,1416)-getPosition().toFloat()+lean);
+            crisp::draw(g,*shell,lean-getPosition().toFloat());
         }
         if(isMouseOverOrDragging()){g.setColour(Colours::white.withAlpha(.35f));g.drawEllipse((ring+lean).reduced(2),3);}
     }
@@ -521,7 +522,7 @@ public:
         buildPads();
         console.addAndMakeVisible(stick);
         stick.setBounds(Rectangle<int>(200,200).withCentre({214,519}));
-        stick.shell=&shell;
+        stick.shell=&fitted;
         stick.setTooltip("Push to turn the dial you used last. Setup can switch it to filter and chaos.");
         console.addAndMakeVisible(top);
         console.addAndMakeVisible(bottom);
@@ -541,9 +542,20 @@ public:
         const int w=p.width.load();
         setSize(w,roundToInt(w*1323./1500.));
         ready=true;
+        top.addChildComponent(boot);boot.setBounds(top.getLocalBounds());
+        bottom.addChildComponent(cover);cover.setBounds(bottom.getLocalBounds());cover.setOpaque(true);
+        cover.setMouseCursor(MouseCursor::PointingHandCursor);
+        cover.tap=[this]{boot.stop();};
+        boot.onStart=[this]{p.introSound.begin();};
+        boot.onFrame=[this]{if(cover.fill!=boot.edge){cover.fill=boot.edge;cover.repaint();}};
+        boot.onEnd=[this]{p.introSound.stop();cover.setVisible(false);};
+        if(intro::due("ArpShotFx",p.introShown)){
+            boot.begin();
+            if(boot.isVisible()){cover.setVisible(true);cover.toFront(false);}
+        }
         startTimerHz(30);
     }
-    ~DualEditor() override{stopTimer();arp.running=false;arp.previewRequest=-2;setLookAndFeel(nullptr);}
+    ~DualEditor() override{stopTimer();p.introSound.stop();arp.running=false;arp.previewRequest=-2;setLookAndFeel(nullptr);}
     void resized() override{
         console.setBounds(0,0,1600,1416);
         console.setTransform(AffineTransform::translation(-52.f,-44.f).scaled(getWidth()/1500.f,getHeight()/1323.f));
@@ -591,11 +603,12 @@ private:
         }
         g.setImageResamplingQuality(Graphics::highResamplingQuality);
         g.setOpacity(1.f);
-        g.drawImage(shell,Rectangle<float>(0,0,1600,1416));
+        fitted=crisp::fit(shell,{0,0,1600,1416},AffineTransform::translation(-52.f,-44.f).scaled(getWidth()/1500.f,getHeight()/1323.f).scaled(backdropScale));
+        crisp::draw(g,fitted);
         // the letters on the buttons, which were too small to survive in the photo
-        const auto print=current==4?Colour(0xffaab4c0):Colours::white.withAlpha(.62f);
+        const auto print=current==4?Colour(0xffaab4c0):Colours::white.withAlpha(.86f);
         struct Mark{const char* s;float x,y,size;};
-        for(auto& m:{Mark{"X",1391,439,31},Mark{"Y",1311,520,31},Mark{"A",1469,520,31},Mark{"B",1391,600,31},
+        for(auto& m:{Mark{"X",1392,440,32},Mark{"Y",1312,520,32},Mark{"A",1471,520,32},Mark{"B",1392,600,32},
                      Mark{"START",1400,823,20},Mark{"SELECT",1404,926,20},Mark{"POWER",1402,1168,17}}){
             g.setFont(lcd::font(m.size));
             g.setColour(print);
@@ -856,7 +869,10 @@ private:
         swatches.setBounds(312,c+268,316,48);
         swatches.pick=[this](int i){p.colour=i;notify();};
         onPage(pSetup,swatches);
-        headings[6].say("Right-click any setting to automate, lock or reset it.");headings[6].size=17;headings[6].setBounds(8,c+324,619,44);onPage(pSetup,headings[6]);
+        headings[6].say("Right-click a setting to automate, lock or reset.");headings[6].size=16;headings[6].setBounds(246,c+324,382,44);onPage(pSetup,headings[6]);
+        bootKey=&add(pSetup,"Boot video",{6,c+322,240,50},play,0,"When the boot video plays: the first time you open the plugin in a project, every time, or never",[this]{
+            const int m=(intro::mode("ArpShotFx")+1)%3;intro::choose("ArpShotFx",m);bootKey->setButtonText(String("Boot: ")+intro::label(m));});
+        bootKey->setButtonText(String("Boot: ")+intro::label(intro::mode("ArpShotFx")));
     }
     // ---- oneshots
     bool filled(int i){std::vector<float> q;String n;arp.getDisplay(i,q,n);return n.isNotEmpty();}
@@ -949,6 +965,7 @@ private:
         if(const int n=c.getNumItems()) c.setSelectedItemIndex((c.getSelectedItemIndex()+d+n)%n,sendNotificationSync);
     }
     void pressed(int i){
+        if(boot.isVisible()){boot.stop();return;}
         if(i==home){p.colour=(p.colour.load()+1)%6;notify();}
         if(i==up||i==down) step(1,i==up?-1:1);
         if(i==left||i==right) change((p.tab.load()+(i==left?-1:1)+pages)%pages);
@@ -1054,6 +1071,19 @@ private:
     Component console;
     lcd::Upper top;
     lcd::Display bottom;
+    crisp::Fitted fitted;
+    intro::Player boot{BinaryData::IntroFx_bin,BinaryData::IntroFx_binSize};
+    // The lower screen stays blank while the video plays above it.
+    struct Cover final:Component{
+        Colour fill{Colours::white};
+        std::function<void()> tap;
+        void paint(Graphics& g) override{
+            g.fillAll(fill);
+            lcd::type(g,"Touch to skip",getLocalBounds().toFloat(),24,Colours::black.withAlpha(.35f),Justification::centred);
+        }
+        void mouseDown(const MouseEvent&) override{if(tap) tap();}
+    } cover;
+    lcd::Tile* bootKey=nullptr;
     Image original,shell,backdrop;
     float backdropScale=0;
     int lastPage=-1,current=-1,slot=0;

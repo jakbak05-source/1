@@ -22,6 +22,7 @@ static State::ParameterLayout layout(){
     l.add(std::make_unique<AudioParameterBool>(ParameterID{"core",1},"PSP engine",true));
     return l;
 }
+#include "Intro.h"
 // Shows one of the built-in arp's settings to the DAW, so it can be automated from outside.
 struct Mirror final:RangedAudioParameter,AudioProcessorParameter::Listener{
     explicit Mirror(RangedAudioParameter& q):RangedAudioParameter(ParameterID{"arp_"+q.getParameterID(),1},"Arp "+q.getName(100),
@@ -58,6 +59,8 @@ public:
     std::atomic<int> cursor{0};
     const std::unique_ptr<psp::ArpProcessor> engine=std::make_unique<psp::ArpProcessor>();
     std::atomic<int> width{1000};
+    std::atomic<bool> introShown{false};
+    intro::Sound introSound{BinaryData::IntroFx_ogg,BinaryData::IntroFx_oggSize};
     DualFX():AudioProcessor(BusesProperties().withInput("Input",AudioChannelSet::stereo(),true)
                                            .withOutput("Output",AudioChannelSet::stereo(),true)){
         for(auto& a:trace) a.store(0);
@@ -187,10 +190,14 @@ public:
                 }
             }
         }
+        bool busy=isNonRealtime();
+        if(auto* h=getPlayHead()) if(auto info=h->getPosition()) busy=busy||info->getIsPlaying();
+        introSound.mix(b,rate,busy);
         for(int ch=0;ch<2;++ch) peaks[ch].store(jmax(peak[ch],peaks[ch].load()*.94f));
     }
     void getStateInformation(MemoryBlock& dest) override{
         auto state=controls.copyState();
+        state.setProperty("introSeen",introShown.load(),nullptr);
         state.setProperty("page",tab.load(),nullptr);
         state.setProperty("width",width.load(),nullptr);
         state.setProperty("colour",colour.load(),nullptr);
@@ -202,6 +209,7 @@ public:
         if(auto xml=getXmlFromBinary(data,n)){
             auto state=ValueTree::fromXml(*xml);
             if(!state.hasType("Dual")) return;
+            introShown=(bool)state.getProperty("introSeen",false);
             tab=jlimit(0,9,(int)state.getProperty("page",0));
             colour=jlimit(0,5,(int)state.getProperty("colour",0));
             width=jlimit(660,1600,(int)state.getProperty("width",1000));
